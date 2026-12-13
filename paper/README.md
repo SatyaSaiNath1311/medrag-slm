@@ -1,6 +1,6 @@
 # IEEE conference paper draft
 
-`main.tex` is an IEEE conference paper (IEEEtran, `conference` option) describing the v3 matched-pair study and the MedPsy-4B reliability layer. `main.pdf` is the compiled two-column version (9 pages) and `main.docx` is an editable single-column Word version of the same text.
+`main.tex` is an IEEE conference paper (IEEEtran, `conference` option) describing the v3 matched-pair study and the MedPsy-4B reliability layer. Its title is the project title. `main.pdf` is the compiled two-column version (9 pages) and `main.docx` is an editable single-column Word version of the same text.
 
 ## Build
 
@@ -48,7 +48,7 @@ These changes remove claims that were wrong or could mislead a reviewer.
 
 ## Before submission
 
-- Fill in the campus and the second author's email (marked `[Campus]` and `[email]` in `main.tex` and `scripts/docx/meta.yaml`), or make the author block anonymous for double-blind review, and fill in the repository link in "Data and Code Availability".
+- Fill in the campus and the second author's email (marked `[Campus]` and `[email]` in `main.tex` and `scripts/docx/meta.yaml`), or make the author block anonymous for double-blind review. The paper has no code-availability statement, at the authors' request; add one only if the venue requires it.
 - Check these references by hand. The session that drafted the paper could not reach arXiv, the ACL Anthology, or Hugging Face, so they were written from the authors' own citation blocks or from memory:
   - `gemma3` (arXiv:2503.19786) and `sellergren2025medgemma` (arXiv:2507.05201): confirm the IDs and the author list.
   - `jeong2024medadapt`: confirm the EMNLP 2024 venue and add page numbers.

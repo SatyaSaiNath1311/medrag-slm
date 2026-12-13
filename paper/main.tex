@@ -12,7 +12,7 @@
 
 \begin{document}
 
-\title{Domain Adaptation, Reasoning Budgets, and Retrieval in Small Medical Language Models: A Matched-Pair Evaluation}
+\title{Retrieval-Augmented Small Language Models for Reliable Medical Question Answering: A Systematic Study of Accuracy, Hallucination, Abstention, and Efficiency Trade-offs}
 
 % For double-blind review, replace this block with an anonymous one.
 \author{\IEEEauthorblockN{Teeparthi Satya Sai Nath}
@@ -351,10 +351,6 @@ Our results come from multiple-choice examinations, which do not reflect the var
 \section{Conclusion}
 
 In three matched pairs of small medical and general language models, medical adaptation improved MedQA accuracy at equal size and equal budget, by a large margin for reasoning models and a moderate one for direct-answer models. Textbook retrieval gave small gains to direct-answer models and reduced the accuracy of reasoning models, because it made their reasoning longer under a fixed token budget. A single fixed budget can also turn a model comparison into a comparison of verbosity. None of the models declined to answer questions that had no correct option. A reliability layer built from agreement and truncation across six generations let MedPsy-4B abstain on 38\% of unanswerable questions and improved the accuracy of the answers it gave, at a higher false-abstention rate on test than on validation. Future work should tune reasoning budgets per model on validation data, test retrieval with budgets that scale with the context, and add an explicit abstain option to the prompt.
-
-\section*{Data and Code Availability}
-
-Code, frozen question sets, per-question model outputs, the script that recomputes the numbers in this paper (\texttt{paper/scripts/paper\_numbers.py}), and the script that draws the figures and refits the reliability layer (\texttt{paper/scripts/make\_figures.py}) are available in the project repository [link withheld for review].
 
 \bibliographystyle{IEEEtran}
 \bibliography{refs}
