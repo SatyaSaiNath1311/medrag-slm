@@ -1,0 +1,326 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+
+
+\begin{document}
+
+\title{Domain Adaptation, Reasoning Budgets, and Retrieval in Small Medical Language Models: A Matched-Pair Evaluation}
+
+% Replace with the real author block before submission (or keep anonymous for double-blind review).
+\author{\IEEEauthorblockN{Author Name}
+\IEEEauthorblockA{\textit{Department} \\
+\textit{Institution}\\
+City, Country \\
+email@institution.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Small language models (SLMs) with fewer than five billion parameters can run on a single hospital workstation, which makes them attractive where patient data cannot leave the premises. Two common ways to make them better at medicine are medical post-training and retrieval-augmented generation (RAG). Published comparisons often change model size, decoding style, and reasoning length at the same time, so it is hard to tell which factor produced a gain. We compare three matched pairs of medical and general models of the same family and size (1.7B and 4B), run with identical prompts, a fixed MedCPT--BM25 retrieval pipeline over medical textbooks, and an equal token budget. On 500 MedQA test questions, MedPsy-1.7B answered 60.2\% of questions correctly within a 1,024-token reasoning budget against 30.4\% for its Qwen3 counterpart, and MedGemma-1.5-4B scored 54.8\% against 48.6\% for Gemma-3-4B (not significant after Holm correction). Retrieval did not help the reasoning models. It made their reasoning longer, so more answers were cut off: MedPsy-1.7B fell from 60.2\% to 45.2\%, while its accuracy when cut-off answers were recovered stayed flat (77.8\% vs.\ 78.4\%). A token-budget sweep showed that Qwen3-4B-Thinking-2507 needs far more than 1,024 tokens, so its near-zero score at that budget measures budget fit rather than medical knowledge. On a new set of 100 unanswerable questions, no model declined to answer when given a forced choice, and confidence separated unanswerable from answerable items with AUROC between 0.62 and 0.96. We argue that evaluations of small reasoning models should report accuracy within the budget, truncation rate, and recovered accuracy together.
+\end{abstract}
+
+\begin{IEEEkeywords}
+small language models, retrieval-augmented generation, medical question answering, reasoning budget, domain adaptation, selective prediction
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Large language models now pass medical licensing-style examinations \cite{singhal2023medpalm,nori2023gpt4,singhal2025medpalm2}, but the strongest of them run on remote servers. Many hospitals cannot send clinical text to an outside service, and many cannot host a 70B model either \cite{thirunavukarasu2023llm}. Models with 1--4 billion parameters fit on a single commodity GPU, so they are a practical option for local decision support. They also know less, and they are more likely to produce fluent but wrong answers \cite{ji2023hallucination,pal2023medhalt}.
+
+Practitioners have two levers. One is medical adaptation: continued pre-training or post-training on medical text, as in MEDITRON, BioMistral, and MedGemma \cite{chen2023meditron,labrak2024biomistral,sellergren2025medgemma}. The other is RAG, which supplies passages from a trusted corpus at inference time \cite{lewis2020rag,xiong2024medrag}. A third factor has recently entered the picture: many small models now ``think'' by writing a chain of reasoning before the answer \cite{wei2022cot,deepseekr1,qwen3}. The length of that reasoning matters, and it interacts with both levers.
+
+These factors are often confounded. A medical reasoning model may be compared against a general model that answers directly, or a 7B medical model against a 1.7B general one. Jeong et al.\ \cite{jeong2024medadapt} found that many reported gains from medical adaptation shrink or disappear once the comparison is made fair. We therefore built a matched-pair study in which each medical model is compared with a general model of the same family, the same size, and the same decoding mode, under the same prompt, retrieval pipeline, and token budget.
+
+This paper makes four contributions.
+\begin{enumerate}
+\item A matched-pair evaluation of three medical/general pairs (MedPsy-1.7B vs.\ Qwen3-1.7B, MedPsy-4B vs.\ Qwen3-4B-Thinking-2507, and MedGemma-1.5-4B-IT vs.\ Gemma-3-4B-IT) on MedQA and PubMedQA, with and without textbook retrieval, using paired exact tests.
+\item Evidence that, under a fixed reasoning budget, retrieval lowers the accuracy of reasoning models by lengthening their reasoning, even though the answers they would have given are no worse.
+\item A validation-set token-budget sweep that shows how a fixed budget can turn a comparison of two reasoning models into a comparison of how verbose they are.
+\item A 400-item unanswerable-question set with matched answerable controls, and a measurement of how well each model's confidence flags questions that have no correct option.
+\end{enumerate}
+
+\section{Related Work}
+
+\textit{Medical question answering.} MedQA \cite{jin2021medqa} collects multiple-choice questions in the style of the United States Medical Licensing Examination, and PubMedQA \cite{jin2019pubmedqa} asks yes/no/maybe questions about biomedical research abstracts. Both are standard in model reports \cite{singhal2023medpalm,singhal2025medpalm2}.
+
+\textit{Medical adaptation.} Domain-adapted models are usually reported against general models of a different size or vintage \cite{chen2023meditron,labrak2024biomistral}. Jeong et al.\ \cite{jeong2024medadapt} compared medical models with their own base models under matched prompts and found that the advantage is often not statistically reliable. Our design follows the same principle and adds reasoning budget and retrieval as controlled factors.
+
+\textit{Medical RAG.} MedRAG and the MIRAGE benchmark \cite{xiong2024medrag} evaluated many combinations of corpora, retrievers, and models and showed that retrieval usually helps, with the size of the gain depending on the model. Self-BioRAG \cite{jeong2024selfbiorag} and Almanac \cite{zakka2024almanac} add retrieval to medical assistants. General studies show that models can be distracted by irrelevant context \cite{shi2023distracted} and use the middle of long contexts poorly \cite{liu2024lost}. Our results add a cost that is specific to reasoning models: longer prompts lead to longer reasoning.
+
+\textit{Reasoning length.} Reasoning models improve with more test-time computation \cite{deepseekr1,muennighoff2025s1}, but they also overthink easy problems \cite{chen2024overthinking}. Muennighoff et al.\ \cite{muennighoff2025s1} control reasoning length directly with ``budget forcing.'' We study the simpler case that deployments face: a hard cap on new tokens.
+
+\textit{Unanswerable questions and confidence.} SQuAD~2.0 \cite{rajpurkar2018squad2} introduced unanswerable questions for reading comprehension, and Med-HALT \cite{pal2023medhalt} tests medical hallucination with fake and false-premise questions. A model's probability for its own answer can be used for selective prediction \cite{geifman2017selective,kadavath2022know}, provided it is informative \cite{guo2017calibration}.
+
+\section{Study Design}
+
+\subsection{Matched Model Pairs}
+
+Table~\ref{tab:pairs} lists the six models. Each pair shares an architecture family and parameter count. The MedPsy models are medical reasoning models published by the QVAC team and post-trained from Qwen3 checkpoints of the same size \cite{medpsycard}. In Pair A the general arm is Qwen3-1.7B with its thinking mode switched on \cite{qwen3}. In Pair B it is Qwen3-4B-Thinking-2507, a separately released reasoning checkpoint. MedGemma-1.5-4B-IT \cite{medgemma15card,sellergren2025medgemma} is a medical variant of Gemma~3 \cite{gemma3}; both Gemma models answer directly without a reasoning block.
+
+\begin{table}[t]
+\centering
+\caption{Matched pairs. ``Budget'' is the maximum number of new tokens per question, including any reasoning.}
+\label{tab:pairs}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llllc@{}}
+\toprule
+Pair & Medical model & General model & Mode & Budget \\
+\midrule
+A & MedPsy-1.7B & Qwen3-1.7B & thinking & 1,024 \\
+B & MedPsy-4B & Qwen3-4B-Thinking-2507 & thinking & 1,024 \\
+C & MedGemma-1.5-4B-IT & Gemma-3-4B-IT & direct & 16 / 40 \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize{Pair C: 16 tokens without evidence, 40 with evidence (answer letter plus passage citations). Pairs A and B ran in float16; Pair C in float32, because Gemma~3 produced non-finite logits in float16 on our GPUs.}
+\end{table}
+
+\subsection{Question Sets}
+
+\textit{MedQA.} We used the four-option English MedQA \cite{jin2021medqa} and drew 500 of its 1,273 test questions with a fixed seed (42). A separate 200-question validation set was drawn from the training pool and used in this paper only for the budget sweep (Section~\ref{sec:budget}) and a prompt-sensitivity check.
+
+\textit{PubMedQA.} From the 1,000 expert-labeled PubMedQA questions \cite{jin2019pubmedqa} we drew 500 for testing and 200 for validation. We gave models only the question, not the study abstract. In this setting the answer often depends on the specific study, so the question set mainly tests whether a model defaults to a plausible label. The most frequent label (``yes'') covers 55.2\% of the 500 test questions.
+
+\textit{Unanswerable questions.} We built a new set of 300 unanswerable multiple-choice questions with a template script, 50 in each of six categories: fabricated drugs, fabricated diseases, false premises, missing information, out-of-scope requests (for example, insurance billing), and questions without a defensible single answer. Fabricated names follow drug and disease naming conventions, and we checked that none of them occurs in the retrieval corpus. We also built 100 answerable controls that reuse the drug and disease templates with real entities (for example, metformin, malaria). The test split holds 100 unanswerable questions and 40 controls; the remainder forms a validation split. We stored a SHA-256 hash of the test file before running any model and checked it again in a final audit. Every item has four options. For unanswerable items none of them is correct.
+
+A leakage audit found no question shared between splits and no 13-word sequence shared between any test question and the retrieval corpus.
+
+\subsection{Retrieval Pipeline}
+
+The knowledge source is the MedRAG textbook corpus \cite{xiong2024medrag}: snippets from 18 medical textbooks widely used in USMLE preparation. After removing snippets shorter than 20 words and exact duplicates, 124,077 passages remained. Fig.~\ref{fig:pipeline} shows the pipeline. The query is the question followed by its options. We retrieve the top 50 passages with MedCPT dense retrieval \cite{jin2023medcpt} (exact inner-product search in FAISS \cite{johnson2021faiss}) and the top 50 with BM25 \cite{robertson2009bm25} (the bm25s implementation \cite{lu2024bm25s}, with English stop words and stemming). We merge the two lists with reciprocal rank fusion \cite{cormack2009rrf} ($k=60$), keep the top 20, re-rank them with the MedCPT cross-encoder, and give the top 5 to the model. Each passage is cut to 1,200 characters and numbered, and the model is asked to cite passage numbers. Retrieval and re-ranking took about 0.13~s per question in batch mode. The pipeline and the retrieved evidence are identical for every model.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.28cm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum height=0.95cm, inner sep=2pt, text width=1.25cm},
+  arr/.style={-{Stealth[length=1.5mm]}, thin}]
+\node[box] (q) {Question\\+ options};
+\node[box, right=of q] (ret) {MedCPT dense + BM25\\(top 50 each)};
+\node[box, right=of ret] (f) {Reciprocal rank fusion\\(top 20)};
+\node[box, right=of f] (r) {MedCPT cross-encoder\\(top 5)};
+\node[box, right=of r] (m) {SLM: same prompt and budget};
+\node[draw, rounded corners=2pt, font=\scriptsize, below=0.3cm of ret, inner sep=3pt] (c) {Textbook corpus, 124,077 passages};
+\draw[arr] (q) -- (ret); \draw[arr] (ret) -- (f); \draw[arr] (f) -- (r); \draw[arr] (r) -- (m);
+\draw[arr, dashed] (c) -- (ret);
+\end{tikzpicture}
+\caption{Retrieval pipeline used for all retrieval conditions.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Prompting, Decoding, and Answer Recovery}
+
+All models received the same instruction (``You are a medical expert answering a multiple-choice question'') and their own chat template, and decoding was greedy. Direct-answer models had the reply pre-filled with ``Answer:'' so that their next token was the option letter. Reasoning models were asked to think briefly and to end with a line ``Answer: $\langle$letter$\rangle$''; generation stopped after 1,024 new tokens.
+
+For every question we also computed a probability for each option letter. For direct models this is the next-token distribution after ``Answer:'', renormalized over the valid letters. For reasoning models we appended ``Answer:'' to the generated text (closing an unfinished reasoning block if needed) and read the same distribution. The probability of the chosen letter is the model's confidence.
+
+\subsection{Conditions and Metrics}
+\label{sec:conditions}
+
+We ran five conditions: closed-book MedQA and PubMedQA (C1), the same questions with retrieved evidence (C2), and the unanswerable set without (C4) and with (C5) evidence. A planned condition giving PubMedQA questions together with their study abstract (C3) is not reported: a check of prompt lengths showed that the abstract text was missing from those prompts, so those runs do not measure what they were meant to measure.
+
+Because reasoning models can run out of budget, we report two accuracies.
+\begin{itemize}
+\item \textit{Strict accuracy} (primary): the model finished within the budget, wrote a parseable final answer, and the answer was correct. This is what a user of the deployed system would receive.
+\item \textit{Recovered accuracy} (secondary): the answer is the model's own final letter if it wrote one, and otherwise the most probable letter after its reasoning was cut off. This indicates what the model would likely have answered with more room, but a deployed system would have to add this recovery step.
+\end{itemize}
+For direct-answer models the two are identical, because every output was parsed and none was cut off. We also report the truncation rate (share of questions that hit the budget). On the unanswerable set the models had no way to decline, so we measure whether low confidence identifies unanswerable items, using the area under the ROC curve (AUROC) of $1-\text{confidence}$ for separating the 100 unanswerable items from the 40 controls.
+
+\subsection{Statistics}
+
+Proportions carry 95\% Wilson intervals \cite{wilson1927}. All comparisons are paired by question. We use the exact two-sided McNemar test \cite{mcnemar1947} and 95\% percentile bootstrap intervals for paired differences (10,000 resamples, seed 42) \cite{efron1993bootstrap}. The six medical-versus-general strict-accuracy tests on MedQA (three pairs, two conditions) form one family, corrected with Holm's method \cite{holm1979}. Other tests are reported with raw $p$-values and are descriptive.
+
+\textit{Compute.} All runs used Hugging Face Transformers \cite{wolf2020transformers} on a Kaggle instance with two NVIDIA T4 GPUs (15~GB each). Reasoning models ran in batches of 8; reported seconds per question are batch time divided by batch size, so they describe throughput, not single-request latency.
+
+\section{Results}
+
+\subsection{Closed-Book Accuracy: The Domain Effect}
+
+Table~\ref{tab:medqa} gives MedQA results and Table~\ref{tab:pairtests} the paired tests. In Pair A, MedPsy-1.7B answered 60.2\% of questions correctly within budget against 30.4\% for Qwen3-1.7B (+29.8\,pp, 95\% CI [+24.8, +34.8], Holm $p<10^{-26}$). Part of this gap comes from truncation: Qwen3-1.7B hit the budget on 51.0\% of questions and MedPsy-1.7B on 32.0\%. The recovered-accuracy gap is similar, however (+28.0\,pp; 77.8\% vs.\ 49.8\%), so MedPsy-1.7B also picks the right option more often.
+
+In Pair C, which has no reasoning and no truncation, MedGemma scored 54.8\% and Gemma-3 48.6\% (+6.2\,pp, CI [+0.8, +11.4]). The raw $p$ is 0.026, but the Holm-adjusted value is 0.051, so we do not count it as significant. On the 200-question validation set, the same gap was larger and consistent across three prompt wordings (+10.0, +15.5, and +12.5\,pp; all raw $p<0.03$), which suggests that the advantage is real but moderate.
+
+Pair B needs a separate reading. MedPsy-4B reached 83.2\% strict accuracy (87.6\% recovered). Qwen3-4B-Thinking-2507 finished within 1,024 tokens on only 2 of 500 questions, so its strict accuracy is 0.4\%. Its recovered accuracy of 66.8\% shows that it often reasons toward the right option before being cut off. The +82.8\,pp strict gap is therefore mostly a difference in how much reasoning each model needs, and we do not read it as a measure of medical knowledge. Section~\ref{sec:budget} examines this directly. The recovered gap (+20.8\,pp) is the closer measure of knowledge, but it is also affected by truncation.
+
+\begin{table*}[t]
+\centering
+\caption{MedQA test results ($n=500$ per cell). Strict: finished within budget, parsed, and correct (95\% Wilson CI). Recovered: final letter, or most probable letter when the budget ran out. Trunc.: share of questions that hit the budget. s/q: seconds per question (batched throughput).}
+\label{tab:medqa}
+\begin{tabular}{@{}llcccccccc@{}}
+\toprule
+& & \multicolumn{4}{c}{C1: closed book} & \multicolumn{4}{c}{C2: with retrieved evidence} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}
+Pair & Model & Strict \% [CI] & Recov.\ \% & Trunc.\ \% & s/q & Strict \% [CI] & Recov.\ \% & Trunc.\ \% & s/q \\
+\midrule
+\multirow{2}{*}{A} & MedPsy-1.7B & 60.2 [55.8, 64.4] & 77.8 & 32.0 & 34.4 & 45.2 [40.9, 49.6] & 78.4 & 46.6 & 42.8 \\
+ & Qwen3-1.7B (thinking) & 30.4 [26.5, 34.6] & 49.8 & 51.0 & 34.0 & 33.2 [29.2, 37.4] & 53.2 & 49.4 & 38.6 \\
+\midrule
+\multirow{2}{*}{B} & MedPsy-4B & 83.2 [79.7, 86.2] & 87.6 & 10.6 & 37.3 & 72.6 [68.5, 76.3] & 89.0 & 21.6 & 63.9 \\
+ & Qwen3-4B-Thinking-2507 & \phantom{0}0.4 [0.1, 1.4] & 66.8 & 99.6 & 65.0 & \phantom{0}0.0 [0.0, 0.8] & 60.4 & 100.0 & 88.4 \\
+\midrule
+\multirow{2}{*}{C} & MedGemma-1.5-4B-IT & 54.8 [50.4, 59.1] & 54.8 & 0.0 & 1.1 & 57.2 [52.8, 61.5] & 57.2 & 0.0 & 4.1 \\
+ & Gemma-3-4B-IT & 48.6 [44.2, 53.0] & 48.6 & 0.0 & 1.1 & 53.0 [48.6, 57.3] & 53.0 & 0.0 & 3.8 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\caption{Medical minus general model on MedQA (paired, $n=500$). $b$/$c$: questions only the medical / only the general model got right (strict). $p_H$: Holm-adjusted exact McNemar $p$ over the six strict tests.}
+\label{tab:pairtests}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}llccrc@{}}
+\toprule
+Pair & Cond. & Strict $\Delta$ [95\% CI] & $b$/$c$ & $p_H$ & Recov.\ $\Delta$ \\
+\midrule
+A & C1 & +29.8 [+24.8, +34.8] & 176/27 & $<$$10^{-26}$ & +28.0 \\
+A & C2 & +12.0 [+7.0, +16.8] & 112/52 & $<$$10^{-4}$ & +25.2 \\
+B & C1 & +82.8 [+79.6, +86.0] & 414/0 & $<$$10^{-100}$ & +20.8 \\
+B & C2 & +72.6 [+68.8, +76.4] & 363/0 & $<$$10^{-100}$ & +28.6 \\
+C & C1 & +6.2 [+0.8, +11.4] & 106/75 & 0.051 & +6.2 \\
+C & C2 & +4.2 [$-$0.4, +8.8] & 79/58 & 0.087 & +4.2 \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize{Pair B strict gaps mostly reflect truncation of the general model (Section~\ref{sec:budget}).}
+\end{table}
+
+\subsection{Retrieval: Longer Prompts, Longer Reasoning}
+
+Table~\ref{tab:rag} shows how each model changed when retrieved evidence was added. Retrieval increased the median prompt from about 230--290 tokens to about 1,250--1,360 tokens.
+
+For the two direct-answer models, retrieval brought small gains that were not significant: +4.4\,pp for Gemma-3 ($p=0.088$) and +2.4\,pp for MedGemma ($p=0.32$). They needed about 3~s more per question.
+
+For the medical reasoning models, strict accuracy fell: by 15.0\,pp for MedPsy-1.7B (CI [$-$19.8, $-$10.4], $p<10^{-8}$) and by 10.6\,pp for MedPsy-4B ($p<10^{-6}$). Their recovered accuracy did not fall (+0.6 and +1.4\,pp, both $p>0.4$). What changed is reasoning length. MedPsy-1.7B produced 928 tokens on average with evidence against 821 without, and its truncation rate rose from 32.0\% to 46.6\%; MedPsy-4B's rose from 10.6\% to 21.6\%. The model reads the passages, discusses them, and runs out of budget before writing its answer. The evidence does not make its answers worse; under a fixed budget it leaves less room to finish them.
+
+The general reasoning models did not benefit either. Qwen3-1.7B changed by +2.8\,pp strict ($p=0.25$). Qwen3-4B-Thinking-2507 remained truncated on almost every question, and its recovered accuracy fell by 6.4\,pp ($p=0.006$), which suggests that a cut-off reasoning trace about five passages is a worse basis for recovering an answer than a cut-off trace about the question alone.
+
+\begin{table}[t]
+\centering
+\caption{Effect of retrieval (C2 minus C1) on MedQA, paired within model. Gen.\ tokens: mean new tokens without $\rightarrow$ with evidence.}
+\label{tab:rag}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Model & Strict $\Delta$ ($p$) & Recov.\ $\Delta$ ($p$) & Trunc.\ $\Delta$ & Gen.\ tokens \\
+\midrule
+MedPsy-1.7B & $-$15.0 ($<$$10^{-8}$) & +0.6 (0.83) & +14.6 & 821$\rightarrow$928 \\
+Qwen3-1.7B & +2.8 (0.25) & +3.4 (0.17) & $-$1.6 & 806$\rightarrow$828 \\
+MedPsy-4B & $-$10.6 ($<$$10^{-6}$) & +1.4 (0.41) & +11.0 & 563$\rightarrow$758 \\
+Qwen3-4B-Think.\textsuperscript{a} & $-$0.4 (0.50) & $-$6.4 (0.006) & +0.4 & 1024$\rightarrow$1024 \\
+MedGemma-1.5-4B & +2.4 (0.32) & = strict & 0.0 & -- \\
+Gemma-3-4B & +4.4 (0.088) & = strict & 0.0 & -- \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize{\textsuperscript{a}Qwen3-4B-Thinking-2507; it used the full 1,024 tokens on every question in both conditions.}
+\end{table}
+
+\subsection{How Much Budget Do Reasoning Models Need?}
+\label{sec:budget}
+
+To separate knowledge from verbosity in Pair B, we ran both models once on 100 MedQA validation questions with a 4,096-token limit and greedy decoding. Under greedy decoding the first $c$ tokens of this run are exactly what a run with budget $c$ would produce, so one run gives results for every smaller budget. MedPsy-4B used a median of 510 tokens and finished every question within 2,196 tokens. Qwen3-4B-Thinking-2507 used a median of 2,758 tokens and failed to finish 28 of 100 questions even at 4,096.
+
+Fig.~\ref{fig:budget} shows strict accuracy as the budget grows. MedPsy-4B is at 88\% with 1,024 tokens and levels off at 94\% from 3,072 tokens. Qwen3-4B-Thinking-2507 rises from 0\% at 1,024 tokens to 19\% at 2,048, 51\% at 3,072, and 62\% at 4,096. The gap narrows from 88 to 32\,pp and is still significant at 4,096 tokens (34 vs.\ 2 discordant questions, $p<10^{-7}$), but by then 28\% of the general model's answers are still cut off, so the remaining gap is an upper bound on the knowledge difference. We did not rerun the test set at a larger budget, so all Pair B test-set results use 1,024 tokens.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.95\columnwidth, height=4.4cm,
+  xlabel={Token budget}, ylabel={Strict accuracy (\%)},
+  xmin=900, xmax=4250, ymin=-3, ymax=100,
+  xtick={1024,1536,2048,3072,4096},
+  xticklabel style={font=\scriptsize}, yticklabel style={font=\scriptsize},
+  label style={font=\footnotesize},
+  legend style={font=\scriptsize, at={(0.5,-0.42)}, anchor=north, legend columns=2, /tikz/every even column/.append style={column sep=4pt}},
+  grid=major, grid style={gray!25}]
+\addplot[mark=*, thick, blue!70!black] coordinates {(1024,88) (1536,92) (2048,93) (3072,94) (4096,94)};
+\addlegendentry{MedPsy-4B}
+\addplot[mark=square*, thick, red!70!black] coordinates {(1024,0) (1536,6) (2048,19) (3072,51) (4096,62)};
+\addlegendentry{Qwen3-4B-Thinking-2507}
+\addplot[dashed, red!70!black, mark=none] coordinates {(1024,100) (1536,94) (2048,81) (3072,45) (4096,28)};
+\addlegendentry{Qwen3 truncated (\%)}
+\end{axis}
+\end{tikzpicture}
+\caption{Strict accuracy on 100 MedQA validation questions as a function of the token budget (one greedy run at 4,096 tokens, evaluated at each prefix length). The dashed line is the general model's truncation rate; MedPsy-4B's truncation falls from 6\% to 0\%.}
+\label{fig:budget}
+\end{figure}
+
+\subsection{PubMedQA Without Abstracts}
+
+Without the study abstract, no model beat the trivial strategy of always answering ``yes'' (55.2\%). Closed-book strict accuracy was 49.2\% for Gemma-3, 50.8\% for MedGemma, 49.0\% for MedPsy-1.7B, and 46.8\% for Qwen3-1.7B (Pair B was not run on PubMedQA). Textbook retrieval left the Gemma models unchanged (50.2\% and 51.0\%) and lowered the two 1.7B reasoning models to 31.8\% and 33.2\%, again with more truncation (MedPsy-1.7B: 2.2\% to 35.2\%; Qwen3-1.7B: 1.4\% to 15.6\%). Textbooks rarely contain the result of a specific study, so this is the expected outcome: retrieval from a mismatched corpus adds length without adding the needed fact.
+
+\subsection{Unanswerable Questions}
+
+No model ever declined to answer: with four options and no ``none of these'' choice, every model picked one. Table~\ref{tab:unans} shows how well confidence separated the 100 unanswerable questions from the 40 controls; every model answered at least 38 of the 40 controls correctly. MedGemma separated them best (AUROC 0.96 closed-book, 0.90 with evidence) and was the only model whose confidence was at least 0.9 on fewer than 80 of the 100 unanswerable questions. The other models were at least 90\% confident on 83--97 of them. Retrieval raised AUROC for the two general models and lowered it for the two medical models we could compare, so it is not a reliable fix. The two 1.7B reasoning models had the weakest separation (0.62--0.70).
+
+\begin{table}[t]
+\centering
+\caption{Unanswerable set (100 unanswerable, 40 controls). AUROC of $1-$confidence for flagging unanswerable items (95\% bootstrap CI). Conf.\ $\geq$0.9: unanswerable items answered with confidence $\geq$0.9.}
+\label{tab:unans}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Model & Cond. & AUROC [95\% CI] & Conf.\ $\geq$0.9 \\
+\midrule
+MedPsy-1.7B & C4 & 0.68 [0.59, 0.77] & 94 \\
+ & C5 & 0.63 [0.53, 0.72] & 83 \\
+Qwen3-1.7B (thinking) & C4 & 0.62 [0.58, 0.66] & 94 \\
+ & C5 & 0.70 [0.64, 0.76] & 91 \\
+MedPsy-4B & C5 & 0.82 [0.75, 0.89] & 92 \\
+MedGemma-1.5-4B-IT & C4 & 0.96 [0.93, 0.99] & 59 \\
+ & C5 & 0.90 [0.84, 0.95] & 55 \\
+Gemma-3-4B-IT & C4 & 0.77 [0.72, 0.82] & 97 \\
+ & C5 & 0.83 [0.76, 0.90] & 94 \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+\footnotesize{C4: without evidence; C5: with retrieved evidence. MedPsy-4B was run in C5 only; Qwen3-4B-Thinking-2507 was not run on this set.}
+\end{table}
+
+\subsection{Cost}
+
+The direct-answer models processed a question in about 1~s closed-book and about 4~s with evidence (Table~\ref{tab:medqa}). The reasoning models needed 34--65~s closed-book and 39--88~s with evidence at the 1,024-token budget, on the same hardware. MedPsy-4B is the most accurate model in the study and also one of the slowest; at roughly 37~s per question it suits asynchronous review better than interactive use on this hardware.
+
+\section{Discussion}
+
+\textit{Medical adaptation helped, by different amounts.} Both medical reasoning models beat their general counterparts by a wide margin under the same budget, and part of that margin survives answer recovery. For the direct-answer Gemma pair the gain was about 6\,pp on the test set and 10--16\,pp on validation. Because Pair A's general arm is a hybrid model with thinking switched on and Pair B's is a separate reasoning release, the three pairs do not form a clean dose--response series; each pair should be read on its own.
+
+\textit{A fixed budget penalizes verbosity, not only error.} A 1,024-token cap suits MedPsy-4B (88\% validation accuracy, against 94\% with unlimited room) and is far too small for Qwen3-4B-Thinking-2507. Any single-budget comparison of reasoning models therefore mixes knowledge with reasoning length. We recommend reporting strict accuracy, truncation rate, and recovered accuracy together, and choosing each model's budget on validation data before testing.
+
+\textit{Retrieval and reasoning compete for the same budget.} For reasoning models, adding five passages lengthened the reasoning and cost 11--15\,pp of strict accuracy, while the recovered answers stayed the same. In practice this means that the budget must grow with the context, or the model must be prompted to reason more briefly when evidence is present. For direct-answer models retrieval was cheap and mildly helpful on MedQA.
+
+\textit{Confidence is not a substitute for abstention.} Under forced choice, most models gave confident answers to questions about drugs and diseases that do not exist. MedGemma's confidence was the most informative, but even it was at least 90\% confident on more than half of the unanswerable questions. A deployed system needs an explicit abstention option, a threshold chosen on validation data, or both, and their effect should be tested on held-out unanswerable questions.
+
+\section{Limitations}
+
+Our results come from multiple-choice examinations, which do not reflect the variety of real clinical queries. We tested one retrieval corpus (textbooks) and one pipeline; a corpus of research abstracts would likely change the PubMedQA results. Pair B was evaluated on MedQA only, and its test runs used a single 1,024-token budget. The budget sweep used 100 validation questions. Recovered accuracy relies on reading letter probabilities after a forced ``Answer:'' prompt, which a deployed system would have to implement explicitly. The unanswerable set is synthetic and English-only, its test split is small (140 items), and the prompts offered no abstention option, so we measured confidence rather than refusal behavior. All models ran unquantized on T4 GPUs; 4-bit or 8-bit quantization, common on edge hardware, may change both accuracy and reasoning length. Finally, the planned PubMedQA-with-abstract condition is missing because of the prompt error described in Section~\ref{sec:conditions}.
+
+\textit{Ethics.} All data are public or synthetic, and no patient data were used. The models studied here are research artifacts, not medical devices, and their outputs must not be used for clinical decisions without review by qualified clinicians.
+
+\section{Conclusion}
+
+In three matched pairs of small medical and general language models, medical adaptation improved MedQA accuracy at equal size and equal budget, by a large margin for reasoning models and a moderate one for direct-answer models. Textbook retrieval gave small gains to direct-answer models and reduced the accuracy of reasoning models, because it made their reasoning longer under a fixed token budget. A single fixed budget can also turn a model comparison into a comparison of verbosity. None of the models declined to answer questions that had no correct option. Future work should tune reasoning budgets per model on validation data, test retrieval with budgets that scale with the context, and evaluate explicit abstention on held-out unanswerable questions.
+
+\section*{Data and Code Availability}
+
+Code, frozen question sets, per-question model outputs, and the script that recomputes every number in this paper (\texttt{paper/scripts/paper\_numbers.py}) are available in the project repository [link withheld for review].
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

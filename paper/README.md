@@ -1,0 +1,42 @@
+# IEEE conference paper draft
+
+`main.tex` is a six-page IEEE conference paper (IEEEtran, `conference` option) describing the v3 matched-pair study. `main.pdf` is the compiled version.
+
+## Build
+
+```bash
+cd paper && pdflatex main && bibtex main && pdflatex main && pdflatex main
+```
+
+## Check the numbers
+
+Every number in the paper can be recomputed from the committed outputs:
+
+```bash
+python3 paper/scripts/paper_numbers.py
+```
+
+There are three exceptions. The MedPsy-4B MedQA retrieval run (C2) has no committed per-question file, so its values come from `outputs/analysis/pair_b_equal_budget.md` and `outputs/analysis/medpsy_rag.md`. The same applies to MedPsy-4B's closed-book recovered accuracy (87.6%) and mean generated tokens (563 → 758, from `docs/tables/table3_efficiency.md`). MedPsy-4B's closed-book strict accuracy (83.2%) is recomputed from `outputs/sc_test/medpsy-4b/.../medqa.jsonl`.
+
+## How the paper differs from `docs/paper/` and `docs/tables/`
+
+These changes remove claims that were wrong or could mislead a reviewer.
+
+1. **PubMedQA + abstract (C3) is left out.** In the v3 runs the abstract never reached the prompt. Median prompt length is only about 43 tokens longer than the question-only prompt; a real abstract adds about 400. Qwen3-1.7B's reasoning says "the abstract is not provided" in 119 of 500 answers. The C3 numbers in `docs/tables/` (for example MedGemma 57.0% vs. Gemma 53.0%) are therefore not "oracle abstract" results. To report this condition, fix the question file used on Kaggle so that it has the `context` field, then rerun C3.
+2. **Unanswerable set: confidence, not abstention.** The v3 prompts gave no way to abstain, so "0 abstentions" and "strict accuracy 28.6%" (which is just 40 controls out of 140) say nothing about abstention. The paper reports AUROC of confidence instead.
+3. **Pair B is presented as a budget result.** Qwen3-4B-Thinking-2507 hit the 1,024-token cap on 498 of 500 questions. The paper does not claim that MedPsy-4B is "82.8 points better at medicine". It reports the recovered-accuracy gap (+20.8) and the validation budget sweep.
+4. **One medical-vs-general comparison per pair.** `docs/tables/table_matched_pairs_rq1.md` and `table_group_cmh_interaction.md` compare MedPsy (thinking) with non-thinking Qwen3 runs whose raw files are not in the repo. That mixes domain adaptation with reasoning mode, so the paper does not use them.
+5. **Corrected method details.** The old drafts were wrong in several places. The dense index is exact (`IndexFlatIP`), not IVF-PQ. Qwen and MedPsy ran in float16, not bfloat16. MedPsy is built on Qwen3, not Qwen2.5. The conditions are C1 closed-book, C2 retrieval, C3 abstract, C4/C5 unanswerable without/with retrieval, not "C3 PubMedQA baseline".
+6. **Citations.** References that could not be confirmed were removed, including "EIS 2026 Proceedings" and arXiv 2605.21807 from `docs/tables/table_literature_comparison.md`.
+
+## Before submission
+
+- Replace the author block, or keep it anonymous for double-blind review, and fill in the repository link in "Data and Code Availability".
+- Check these references by hand. The session that drafted the paper could not reach arXiv, the ACL Anthology, or Hugging Face, so they were written from the authors' own citation blocks or from memory:
+  - `gemma3` (arXiv:2503.19786) and `sellergren2025medgemma` (arXiv:2507.05201): confirm the IDs and the author list.
+  - `jeong2024medadapt`: confirm the EMNLP 2024 venue and add page numbers.
+  - `chen2024overthinking` (arXiv:2412.21187): confirm the author list.
+  - `pal2023medhalt`: confirm the CoNLL 2023 pages (314–334).
+  - `medpsycard`: confirm that the MedPsy models are post-trained from Qwen3 checkpoints of the same size, as the paper states.
+  - Published versions entered from memory: `liu2024lost` (TACL 12), `shi2023distracted` (ICML 2023), `lewis2020rag`, `wei2022cot`, `geifman2017selective`, `guo2017calibration`, `rajpurkar2018squad2`.
+- Check the target venue's page limit; the draft is six pages including references.
