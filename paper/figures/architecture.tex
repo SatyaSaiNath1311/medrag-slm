@@ -1,0 +1,96 @@
+% Architecture of the study. Compile with: pdflatex architecture.tex
+% (paper/figures/architecture.pdf is included by main.tex; the PNG is for the .docx).
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage{mathptmx}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds}
+\definecolor{cblue}{HTML}{257DE0}
+\definecolor{corange}{HTML}{F47230}
+\definecolor{caqua}{HTML}{00B894}
+\definecolor{cyellow}{HTML}{F2A600}
+\definecolor{cmagenta}{HTML}{EE7FAC}
+\definecolor{ink}{HTML}{222222}
+\begin{document}
+\begin{tikzpicture}[
+  font=\fontsize{6.6}{7.9}\selectfont, text=ink,
+  every node/.append style={execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  body/.style={align=left, text width=3.0cm, inner sep=3pt, anchor=north},
+  head/.style={fill=#1, text=white, rounded corners=2pt, align=center, text width=3.0cm,
+               minimum height=0.95cm, inner sep=3pt, font=\fontsize{7}{8.2}\selectfont\bfseries, anchor=south},
+  arr/.style={-{Stealth[length=2mm]}, line width=0.8pt, draw=ink!75},
+  io/.style={draw=ink!60, line width=0.6pt, fill=ink!4, rounded corners=2pt, align=center, inner sep=3pt},
+  sub/.style={font=\fontsize{6.6}{7.9}\selectfont\bfseries}]
+
+% x positions of the five stage columns
+\foreach \i/\x in {1/0, 2/3.5, 3/7.0, 4/10.5, 5/14.0} { \coordinate (c\i) at (\x, 0); }
+
+\node[head=cblue]    (h1) at (c1) {Stage 1\\Knowledge base};
+\node[head=corange]  (h2) at (c2) {Stage 2\\Hybrid retrieval};
+\node[head=caqua]    (h3) at (c3) {Stage 3\\Matched-pair generation};
+\node[head=cyellow]  (h4) at (c4) {Stage 4\\Reliability layer};
+\node[head=cmagenta] (h5) at (c5) {Stage 5\\Evaluation};
+
+\node[body] (b1) at (c1) {%
+MedRAG textbook corpus: 18 medical textbooks\\[2pt]
+125,847 snippets; snippets under 20 words and exact duplicates removed\\[2pt]
+\textbf{124,077 passages}\\[3pt]
+\textbf{Dense index:} MedCPT article encoder, exact inner-product search (FAISS)\\[2pt]
+\textbf{Sparse index:} BM25 (bm25s), English stop words and stemming};
+
+\node[body] (b2) at (c2) {%
+Query = question + options\\[3pt]
+MedCPT dense: top 50\\
+BM25: top 50\\[2pt]
+$\downarrow$ reciprocal rank fusion ($k{=}60$): top 20\\[2pt]
+$\downarrow$ MedCPT cross-encoder: top~5\\[3pt]
+Passages cut to 1,200 characters and numbered; model asked to cite them\\[3pt]
+Same evidence for every model; about 0.13\,s per question (batched)};
+
+\node[body] (b3) at (c3) {%
+\textbf{Pair A} (thinking)\\ MedPsy-1.7B vs.\\ Qwen3-1.7B\\[2pt]
+\textbf{Pair B} (thinking)\\ MedPsy-4B vs.\\ Qwen3-4B-Thinking-2507\\[2pt]
+\textbf{Pair C} (direct answer)\\ MedGemma-1.5-4B-IT vs.\\ Gemma-3-4B-IT\\[3pt]
+Identical prompt and evidence; greedy decoding\\[2pt]
+Budget: 1,024 new tokens (thinking); 16 / 40 (direct)\\[2pt]
+Strict answer + letter probabilities for recovery and confidence};
+
+\node[body] (b4) at (c4) {%
+Applied to MedPsy-4B\\[2pt]
+1 greedy + 5 sampled answers ($T{=}0.7$, top-$p$ 0.95)\\[3pt]
+\textbf{Features:} vote agreement, distinct answers, truncation rate, greedy truncated (two ``insufficient information flags never fired)\\[3pt]
+Logistic risk score fitted on validation only\\[2pt]
+Threshold set for 5\% false abstention on validation, then frozen\\[3pt]
+Risk below threshold $\rightarrow$ answer (majority vote)\\
+Otherwise $\rightarrow$ abstain and refer to a clinician};
+
+\node[body] (b5) at (c5) {%
+\textbf{Conditions:} C1 closed book; C2 with retrieval; C4/C5 unanswerable without/with retrieval\\[3pt]
+Strict and recovered accuracy, truncation rate\\[2pt]
+Exact McNemar, bootstrap CIs, Holm over 6 primary tests\\[2pt]
+AUROC of confidence on unanswerable vs.\ controls\\[2pt]
+Abstention recall, false-abstention rate, selective accuracy\\[2pt]
+Frozen test splits; all thresholds chosen on validation};
+
+% equal-height frames behind the stage text
+\coordinate (bottom) at (0,-5.25);
+\begin{scope}[on background layer]
+\foreach \i/\col in {1/cblue, 2/corange, 3/caqua, 4/cyellow, 5/cmagenta} {
+  \draw[draw=\col, line width=0.6pt, fill=\col!6, rounded corners=2pt]
+    (h\i.south west) rectangle (h\i.east |- bottom);
+}
+\end{scope}
+% arrows between stages
+\foreach \a/\b in {1/2, 2/3, 3/4, 4/5} {
+  \draw[arr] ($(h\a.east |- 0,-1.5)$) -- ($(h\b.west |- 0,-1.5)$);
+}
+
+% input and output
+\node[io, above=0.32cm of h2.north, anchor=south, text width=6.2cm] (in)
+  {\textbf{Input:} medical question with four options\\(MedQA, PubMedQA, or the unanswerable set)};
+\draw[arr] (in.south) -- (h2.north);
+\draw[arr] (in.east) -| (h3.north);
+
+\node[io, anchor=north, text width=16.4cm] (out) at ($(c3 |- bottom)+(0,-0.32)$)
+  {\textbf{Output: evidence for choosing a model}\quad strict accuracy within budget\enspace$\cdot$\enspace truncation and budget fit\enspace$\cdot$\enspace effect of retrieval\enspace$\cdot$\enspace abstention behaviour};
+\draw[arr] (c5 |- bottom) -- (c5 |- out.north);
+\end{tikzpicture}
+\end{document}

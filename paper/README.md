@@ -1,12 +1,26 @@
 # IEEE conference paper draft
 
-`main.tex` is a six-page IEEE conference paper (IEEEtran, `conference` option) describing the v3 matched-pair study. `main.pdf` is the compiled version.
+`main.tex` is an IEEE conference paper (IEEEtran, `conference` option) describing the v3 matched-pair study and the MedPsy-4B reliability layer. `main.pdf` is the compiled two-column version (9 pages) and `main.docx` is an editable single-column Word version of the same text.
 
 ## Build
 
 ```bash
+python3 paper/scripts/make_figures.py
+```
+
+```bash
+cd paper/figures && pdflatex architecture && pdftoppm -png -r 300 -singlefile architecture.pdf architecture
+```
+
+```bash
 cd paper && pdflatex main && bibtex main && pdflatex main && pdflatex main
 ```
+
+```bash
+cd paper && bash scripts/build_docx.sh
+```
+
+The first command draws the four data figures (PDF for LaTeX, PNG for Word) and refits the reliability layer exactly as `apply_reliability_test.py` does. The second draws the architecture figure (Fig. 1) from `figures/architecture.tex`. The last one needs pandoc and python-docx, and must run after the LaTeX build because it reads figure, table, and section numbers from `main.aux`. `scripts/docx/ieee.csl` is the IEEE style from the Citation Style Language project (CC BY-SA 3.0).
 
 ## Check the numbers
 
@@ -15,6 +29,8 @@ Every number in the paper can be recomputed from the committed outputs:
 ```bash
 python3 paper/scripts/paper_numbers.py
 ```
+
+The reliability-layer numbers (Section IV-F, Table VI, Fig. 5) are recomputed by `apply_reliability_test.py` and `paper/scripts/make_figures.py`; the per-dataset validation rates (18/200 MedQA, 5/200 PubMedQA, 0/60 controls) come from the same out-of-fold scores.
 
 There are three exceptions. The MedPsy-4B MedQA retrieval run (C2) has no committed per-question file, so its values come from `outputs/analysis/pair_b_equal_budget.md` and `outputs/analysis/medpsy_rag.md`. The same applies to MedPsy-4B's closed-book recovered accuracy (87.6%) and mean generated tokens (563 → 758, from `docs/tables/table3_efficiency.md`). MedPsy-4B's closed-book strict accuracy (83.2%) is recomputed from `outputs/sc_test/medpsy-4b/.../medqa.jsonl`.
 
@@ -27,11 +43,12 @@ These changes remove claims that were wrong or could mislead a reviewer.
 3. **Pair B is presented as a budget result.** Qwen3-4B-Thinking-2507 hit the 1,024-token cap on 498 of 500 questions. The paper does not claim that MedPsy-4B is "82.8 points better at medicine". It reports the recovered-accuracy gap (+20.8) and the validation budget sweep.
 4. **One medical-vs-general comparison per pair.** `docs/tables/table_matched_pairs_rq1.md` and `table_group_cmh_interaction.md` compare MedPsy (thinking) with non-thinking Qwen3 runs whose raw files are not in the repo. That mixes domain adaptation with reasoning mode, so the paper does not use them.
 5. **Corrected method details.** The old drafts were wrong in several places. The dense index is exact (`IndexFlatIP`), not IVF-PQ. Qwen and MedPsy ran in float16, not bfloat16. MedPsy is built on Qwen3, not Qwen2.5. The conditions are C1 closed-book, C2 retrieval, C3 abstract, C4/C5 unanswerable without/with retrieval, not "C3 PubMedQA baseline".
-6. **Citations.** References that could not be confirmed were removed, including "EIS 2026 Proceedings" and arXiv 2605.21807 from `docs/tables/table_literature_comparison.md`.
+6. **Architecture figure.** Fig. 1 redraws the five-stage project diagram with these corrections: no C3 condition; Pair A's general model is Qwen3-1.7B in thinking mode and Pair B's is Qwen3-4B-Thinking-2507; the budget is 1,024 tokens for reasoning models and 16/40 for direct models; Holm correction covers 6 primary tests, not 15; Recall@5 = 30% and "reranker +7.6 pts" are dropped (they used a loose string match and cannot be recomputed from committed files); "NLI citation support" is dropped (the labels in `outputs/analysis_nli/` come from an LLM judge, not from people, and cover only 50 rows); the reliability layer is shown as applying to MedPsy-4B, its two "insufficient information" features never fired, and its threshold is described as a validation threshold, because the 5% false-abstention target was not met on test (8.6%).
+7. **Citations.** References that could not be confirmed were removed, including "EIS 2026 Proceedings" and arXiv 2605.21807 from `docs/tables/table_literature_comparison.md`.
 
 ## Before submission
 
-- Replace the author block, or keep it anonymous for double-blind review, and fill in the repository link in "Data and Code Availability".
+- Fill in the campus and the second author's email (marked `[Campus]` and `[email]` in `main.tex` and `scripts/docx/meta.yaml`), or make the author block anonymous for double-blind review, and fill in the repository link in "Data and Code Availability".
 - Check these references by hand. The session that drafted the paper could not reach arXiv, the ACL Anthology, or Hugging Face, so they were written from the authors' own citation blocks or from memory:
   - `gemma3` (arXiv:2503.19786) and `sellergren2025medgemma` (arXiv:2507.05201): confirm the IDs and the author list.
   - `jeong2024medadapt`: confirm the EMNLP 2024 venue and add page numbers.
@@ -39,4 +56,4 @@ These changes remove claims that were wrong or could mislead a reviewer.
   - `pal2023medhalt`: confirm the CoNLL 2023 pages (314–334).
   - `medpsycard`: confirm that the MedPsy models are post-trained from Qwen3 checkpoints of the same size, as the paper states.
   - Published versions entered from memory: `liu2024lost` (TACL 12), `shi2023distracted` (ICML 2023), `lewis2020rag`, `wei2022cot`, `geifman2017selective`, `guo2017calibration`, `rajpurkar2018squad2`.
-- Check the target venue's page limit; the draft is six pages including references.
+- Check the target venue's page limit; the draft is nine pages including references. To reach six, the first things to cut are Fig. 2 (it repeats Table II), Fig. 4 (it repeats Table V), and the PubMedQA-without-abstracts subsection.
