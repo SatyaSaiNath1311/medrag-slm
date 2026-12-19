@@ -58,8 +58,8 @@ for name in ("Captioned Figure", "Figure"):
     S[name].paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
 font(S["Bibliography"], 8)
 
-# figures: full text width, except the single-column budget plot
-widths = [6.7, 6.3, 3.6, 6.0, 6.0]
+# figures: full text width, except the single-column budget plot (order as in main.tex)
+widths = [6.7, 3.6, 6.0]  # architecture, budget sweep, reliability
 for shp, w in zip(d.inline_shapes, widths):
     ratio = shp.height / shp.width
     shp.width = Inches(w); shp.height = int(Inches(w) * ratio)

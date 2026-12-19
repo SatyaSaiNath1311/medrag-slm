@@ -1,6 +1,6 @@
 # IEEE conference paper draft
 
-`main.tex` is an IEEE conference paper (IEEEtran, `conference` option) describing the v3 matched-pair study and the MedPsy-4B reliability layer. Its title is the project title. `main.pdf` is the compiled two-column version (9 pages) and `main.docx` is an editable single-column Word version of the same text.
+`main.tex` is an IEEE conference paper (IEEEtran, `conference` option) describing the v3 matched-pair study and the MedPsy-4B reliability layer. Its title is the project title. `main.pdf` is the compiled two-column version (6 pages, abstract 215 words) and `main.docx` is an editable single-column Word version of the same text (it runs to 7 pages because it is single-column). The 9-page version before the cut is in git history (commit 8d3daf7 and later).
 
 ## Build
 
@@ -20,7 +20,7 @@ cd paper && pdflatex main && bibtex main && pdflatex main && pdflatex main
 cd paper && bash scripts/build_docx.sh
 ```
 
-The first command draws the four data figures (PDF for LaTeX, PNG for Word) and refits the reliability layer exactly as `apply_reliability_test.py` does. The second draws the architecture figure (Fig. 1) from `figures/architecture.tex`. The last one needs pandoc and python-docx, and must run after the LaTeX build because it reads figure, table, and section numbers from `main.aux`. `scripts/docx/ieee.csl` is the IEEE style from the Citation Style Language project (CC BY-SA 3.0).
+The first command draws the four data figures (PDF for LaTeX, PNG for Word); the 6-page paper uses two of them (budget sweep and reliability layer), and the MedQA bar chart and ROC curves are kept for slides or a longer version and refits the reliability layer exactly as `apply_reliability_test.py` does. The second draws the architecture figure (Fig. 1) from `figures/architecture.tex`. The last one needs pandoc and python-docx, and must run after the LaTeX build because it reads figure, table, and section numbers from `main.aux`. `scripts/docx/ieee.csl` is the IEEE style from the Citation Style Language project (CC BY-SA 3.0).
 
 ## Check the numbers
 
@@ -56,4 +56,5 @@ These changes remove claims that were wrong or could mislead a reviewer.
   - `pal2023medhalt`: confirm the CoNLL 2023 pages (314–334).
   - `medpsycard`: confirm that the MedPsy models are post-trained from Qwen3 checkpoints of the same size, as the paper states.
   - Published versions entered from memory: `liu2024lost` (TACL 12), `shi2023distracted` (ICML 2023), `lewis2020rag`, `wei2022cot`, `geifman2017selective`, `guo2017calibration`, `rajpurkar2018squad2`.
-- Check the target venue's page limit; the draft is nine pages including references. To reach six, the first things to cut are Fig. 2 (it repeats Table II), Fig. 4 (it repeats Table V), and the PubMedQA-without-abstracts subsection.
+- The paper is exactly six pages including references.
+- Amrita Vishwa Vidyapeetham, Bengaluru references (end of `refs.bib`): the affiliations and details of `nair2024bloomz`, `deyar2025kashmiri`, and `kumar2022dementia` were checked on PubMed. `ramani2026hallucination`, `peri2024chatbot`, and `wagh2023clinical` were checked against amrita.edu publication pages and citing papers; confirm their volume, article number, and pages on the publisher's page before submission (`wagh2023clinical` has no LNCS volume or pages yet).
