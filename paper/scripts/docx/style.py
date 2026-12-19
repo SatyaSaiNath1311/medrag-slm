@@ -98,6 +98,6 @@ for t in d.tables:
                     r.font.size = Pt(7.5 if wide else 8); r.font.name = "Times New Roman"
 # small table notes that follow tables
 for p in d.paragraphs:
-    if p.text.startswith(("Pair C: 16 tokens", "Pair B strict gaps", "aQwen3-4B", "C4: without evidence", "Accuracy uses the majority")):
+    if p.text.startswith(("Pair C: 16 tokens", "Pair C models answer directly", "Pair B strict gaps", "aQwen3-4B", "C4: without evidence", "Accuracy uses the majority")):
         for r in p.runs: r.font.size = Pt(8)
 d.save(out)
