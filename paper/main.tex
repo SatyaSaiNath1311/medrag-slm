@@ -124,12 +124,12 @@ Pair & Model & Strict \% [CI] & Recov.\ \% & Trunc.\ \% & s/q & Strict \% [CI] &
 \multirow{2}{*}{B} & MedPsy-4B & 83.2 [79.7, 86.2] & 87.6 & 10.6 & 37.3 & 72.6 [68.5, 76.3] & 89.0 & 21.6 & 63.9 \\
  & Qwen3-4B-Thinking-2507 & \phantom{0}0.4 [0.1, 1.4] & 66.8 & 99.6 & 65.0 & \phantom{0}0.0 [0.0, 0.8] & 60.4 & 100.0 & 88.4 \\
 \midrule
-\multirow{2}{*}{C} & MedGemma-1.5-4B-IT & 54.8 [50.4, 59.1] & n/a & n/a & 1.1 & 57.2 [52.8, 61.5] & n/a & n/a & 4.1 \\
- & Gemma-3-4B-IT & 48.6 [44.2, 53.0] & n/a & n/a & 1.1 & 53.0 [48.6, 57.3] & n/a & n/a & 3.8 \\
+\multirow{2}{*}{C} & MedGemma-1.5-4B-IT & 54.8 [50.4, 59.1] & \multicolumn{2}{c}{direct answer} & 1.1 & 57.2 [52.8, 61.5] & \multicolumn{2}{c}{direct answer} & 4.1 \\
+ & Gemma-3-4B-IT & 48.6 [44.2, 53.0] & \multicolumn{2}{c}{direct answer} & 1.1 & 53.0 [48.6, 57.3] & \multicolumn{2}{c}{direct answer} & 3.8 \\
 \bottomrule
 \end{tabular}
 \\[2pt]
-\footnotesize{n/a: Pair C models answer directly with the option letter, so no answer is cut off and recovery is not needed. Qwen3-4B-Thinking-2507 hit the 1,024-token budget on 498 of 500 questions in C1 and on all 500 in C2, hence its near-zero strict accuracy (Section~\ref{sec:budget}).}
+\footnotesize{Pair C models reply with the option letter itself, so they have no reasoning to cut off and need no answer recovery. Qwen3-4B-Thinking-2507 hit the 1,024-token budget on 498 of 500 questions in C1 and on all 500 in C2, hence its near-zero strict accuracy (Section~\ref{sec:budget}).}
 \end{table*}
 
 \subsection{Retrieval Lengthens Reasoning}
