@@ -124,12 +124,12 @@ Pair & Model & Strict \% [CI] & Recov.\ \% & Trunc.\ \% & s/q & Strict \% [CI] &
 \multirow{2}{*}{B} & MedPsy-4B & 83.2 [79.7, 86.2] & 87.6 & 10.6 & 37.3 & 72.6 [68.5, 76.3] & 89.0 & 21.6 & 63.9 \\
  & Qwen3-4B-Thinking-2507 & \phantom{0}0.4 [0.1, 1.4] & 66.8 & 99.6 & 65.0 & \phantom{0}0.0 [0.0, 0.8] & 60.4 & 100.0 & 88.4 \\
 \midrule
-\multirow{2}{*}{C} & MedGemma-1.5-4B-IT & 54.8 [50.4, 59.1] & 54.8 & 0.0 & 1.1 & 57.2 [52.8, 61.5] & 57.2 & 0.0 & 4.1 \\
- & Gemma-3-4B-IT & 48.6 [44.2, 53.0] & 48.6 & 0.0 & 1.1 & 53.0 [48.6, 57.3] & 53.0 & 0.0 & 3.8 \\
+\multirow{2}{*}{C} & MedGemma-1.5-4B-IT & 54.8 [50.4, 59.1] & n/a & n/a & 1.1 & 57.2 [52.8, 61.5] & n/a & n/a & 4.1 \\
+ & Gemma-3-4B-IT & 48.6 [44.2, 53.0] & n/a & n/a & 1.1 & 53.0 [48.6, 57.3] & n/a & n/a & 3.8 \\
 \bottomrule
 \end{tabular}
 \\[2pt]
-\footnotesize{Pair C models answer directly and were never cut off (Trunc.\ 0.0), so Recov.\ equals Strict. Qwen3-4B-Thinking-2507 hit the 1,024-token budget on 498 of 500 questions in C1 and on all 500 in C2, hence its near-zero strict accuracy (Section~\ref{sec:budget}).}
+\footnotesize{n/a: Pair C models answer directly with the option letter, so no answer is cut off and recovery is not needed. Qwen3-4B-Thinking-2507 hit the 1,024-token budget on 498 of 500 questions in C1 and on all 500 in C2, hence its near-zero strict accuracy (Section~\ref{sec:budget}).}
 \end{table*}
 
 \subsection{Retrieval Lengthens Reasoning}
@@ -193,13 +193,13 @@ Gemma-3-4B & C4 / C5 & 0.77 [0.72, 0.82] / 0.83 [0.76, 0.90] & 97 / 94 \\
 
 \subsection{Selective Answering}
 
-On validation the reliability layer abstained on 40.0\% of unanswerable items at the 5\% false-abstention rate; agreement alone, the usual self-consistency signal, reached 18.0\%. The largest standardized weights were the truncation rate (+0.68), the number of distinct answers (+0.49), and greedy truncation (+0.31), with agreement adding little (+0.03): MedPsy-4B reasons longer and varies more when a question has no good answer.
+On validation the reliability layer abstained on 40.0\% of unanswerable items at the 5\% false-abstention rate, and on none of the 60 answerable controls; agreement alone, the usual self-consistency signal, reached 18.0\%. The largest standardized weights were the truncation rate (+0.68), the number of distinct answers (+0.49), and greedy truncation (+0.31), with agreement adding little (+0.03): MedPsy-4B reasons longer and varies more when a question has no good answer.
 
 On test (Table~\ref{tab:rel}, Fig.~\ref{fig:rel}) the layer abstained on 38 of 100 unanswerable questions, most often on false premises (11 of 17), and on none of the 40 controls. Its false-abstention rate rose to 8.6\% overall and 14.6\% on MedQA. Those MedQA abstentions fell mostly on hard questions: the majority vote was wrong on 30 of the 73 declined (41\%) against 51 of all 500 (10.2\%), so accuracy on answered questions rose from 89.8\% to 95.1\%. The six generations cost about 114~s per MedQA question.
 
 \begin{table}[t]
 \centering
-\caption{Reliability layer for MedPsy-4B: abstention rates (validation out-of-fold; test with frozen threshold, 95\% Wilson CI) and test accuracy before $\rightarrow$ after abstention. Abstaining is correct for unanswerable items and an error for answerable ones, so 0/60 and 0/40 mean no answerable control was wrongly declined.}
+\caption{Reliability layer for MedPsy-4B: abstention rates (validation out-of-fold; test with frozen threshold, 95\% Wilson CI) and test accuracy before $\rightarrow$ after abstention. Answerable, all: MedQA, PubMedQA, and the answerable controls of the unanswerable set.}
 \label{tab:rel}
 \setlength{\tabcolsep}{2.5pt}
 \begin{tabular}{@{}lcc@{}}
@@ -210,7 +210,6 @@ Unanswerable & 40.0\% (80/200) & 38.0\% (38/100) [29.1, 47.8] \\
 Answerable, all & \phantom{0}5.0\% (23/460) & \phantom{0}8.6\% (89/1040) [7.0, 10.4] \\
 \quad MedQA & \phantom{0}9.0\% (18/200) & 14.6\% (73/500) [11.8, 18.0] \\
 \quad PubMedQA & \phantom{0}2.5\% (5/200) & \phantom{0}3.2\% (16/500) [2.0, 5.1] \\
-\quad Controls & \phantom{0}0.0\% (0/60) & \phantom{0}0.0\% (0/40) \\
 \midrule
 MedQA accuracy & -- & 89.8 $\rightarrow$ 95.1\% (85.4\% answered) \\
 PubMedQA accuracy & -- & 79.0 $\rightarrow$ 80.4\% (96.8\% answered) \\
